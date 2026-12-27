@@ -96,7 +96,8 @@ export function agentsPage(view, { standalone = true } = {}) {
       name: "/robots.txt",
       what: {
         anything: `Lets crawlers read the site and says how the content may be used.${trainLine}${reserved}`,
-        "files-first": `Asks AI crawlers to read the files above instead of the pages; agents a person sent may also open the homepage, which points here.${search}${trainLine}${reserved}`,
+        "files-first": `Lets ${S.contentSignal.search === "no" ? "agents a person sends and AI search tools" : "search engines, AI search tools and agents a person sends"} read every page the site's own rules allow, and asks other AI crawlers to read only the files above.${trainLine}${reserved}`,
+        "files-only": `Asks AI crawlers to read the files above instead of the pages; agents a person sends may also open the homepage, which points here.${search}${trainLine}${reserved}`,
         "no-ai": `Asks AI crawlers to stay away, and${trainSays}.${search}${reserved}`,
       }[view.reading],
     },

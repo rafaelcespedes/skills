@@ -1,41 +1,63 @@
 # The reading choice: the site's door policy for AI
 
-The one place for the reading choice: the three modes, the training choice,
+The one place for the reading choice: the four modes, the training choice,
 the exact statements, the robots.txt block and how it merges, the community
 list, the reservations, markdown on request, what to tell the person, and what
 `verify.mjs` checks.
 
-Contents: § The three modes · § Nothing at all · § The training choice ·
+Contents: § The four modes · § Nothing at all · § The training choice ·
 § The statements · § robots.txt · § The community list · § The reservations ·
 § Markdown on request · § Head tags · § What to tell the person · § What verify
-checks
+checks · § What changed
 
-## The three modes
+## The four modes
 
 `config.reading`, asked as question 1 ("How should AI treat your site?"). Fill
-`content.mjs` the same way in every mode; the view does the rest.
+`content.mjs` the same way in every mode; the view does the rest. Each AI
+crawler in `AI_CRAWLERS` has a kind: `user-fetch` (opens a page because a
+person asked), `search` (indexes for an AI search tool), `training` or
+`mixed`.
 
-| `reading` | robots.txt asks AI crawlers to… | What's published for agents |
+| `reading` | robots.txt asks… | What's published for agents |
 |---|---|---|
-| `"anything"` | read whatever they like | Every file |
-| `"files-first"` (default) | read the agent files, `/agents`, the exact images and video the files list and (when open) the guest book; not the pages. Agents a person sent (`kind: "user-fetch"`) may also open the homepage | Every file |
-| `"no-ai"` | stay away entirely, the community list included | `/llms.txt` alone: name, summary, availability, contact, links and the wish. No `llms-full.txt`, `profile.json` or `/work/*.md` |
+| `"anything"` | every AI crawler: read whatever it likes | Every file |
+| `"files-first"` (default) | agents a person sent and AI search tools: every page the site's own rules allow, like search engines, with the files offered first. Training and mixed crawlers: the agent files, `/agents`, the exact images and video the files list and (when open) the guest book; not the pages | Every file |
+| `"files-only"` | every AI crawler: the files, as above; not the pages. Agents a person sent may also open the homepage | Every file |
+| `"no-ai"` | every AI crawler: stay away entirely, the community list included | `/llms.txt` alone: name, summary, availability, contact, links and the wish. No `llms-full.txt`, `profile.json` or `/work/*.md` |
 
 Search engines (Googlebot, Bingbot, Applebot) aren't AI crawlers here: they
 keep reading every page in every mode, unless `contentSignal.search` is `"no"`
 (only if the person raises it). AI answers (`ai-input`) follow from the mode:
 yes, or no in `"no-ai"`. No combination of answers can make the build fail.
+In every mode, every group that says `Disallow: /` also says `Allow:
+/robots.txt`, so the wish itself stays readable (RFC 9309 already allows it;
+not every fetcher knows that).
 
-**Why agents a person sent may open the homepage in files first.** Claude-User
-says it follows robots.txt; ChatGPT-User and Perplexity-User say it may not
-apply. Without `Allow: /$`, the most careful agent would get the worst result.
-The homepage only (`/$`), which points to the files with its head links and
-its "For agents" link; crawlers keep the stricter rule.
+**Why files first lets agents a person sent read the pages.** robots.txt can
+only refuse. It can't send an agent to the files: an agent it refuses tells
+its person the site is blocked ("your robots.txt doesn't allow it"), which is
+the opposite of what someone choosing files first wants. So in files first,
+agents a person sent and AI search tools aren't named in the block: they fall
+back to the `*` group, like search engines, and read every page the site's
+own rules allow. The files reach them by everything that can point: the head
+links and the `Link` header, markdown on request, the "For agents" link and
+the pointer in robots.txt. Crawlers that collect pages in bulk to train AI
+are the ones asked to keep to the files.
 
-"Files first" leans on a complete adapter: every case study the site shows
-needs its summary and, where the site has the text, its case study. Writing and
-side projects are listed with a summary and a link. If something visible on the
-pages can't go in the files, tell the person, or suggest "anything".
+**Files only**, for people who'd rather AI didn't open their pages at all
+("not my pages"). Every AI crawler is asked to keep to the files. Agents a
+person sent may also open the homepage (`Allow: /$`), which points to the
+files: Claude-User says it follows robots.txt, while ChatGPT-User and
+Perplexity-User say it may not apply, so without that line the most careful
+agent would get the worst result. The cost, said before they pick: given a
+link to any other page, Claude and other tools that follow robots.txt tell
+their person the site is blocked, and AI search tools show only the files.
+The files still link to the pages, for people, and say so.
+
+Files first and files only lean on a complete adapter: every case study the
+site shows needs its summary and, where the site has the text, its case
+study. Writing and side projects are listed with a summary and a link. If
+something visible on the pages can't go in the files, tell the person.
 
 In "no-ai" the guest book is off unless the person asks for it (`settings.mjs`
 does that when `guestbook.enabled` is left out; `true` turns it on). On, it's a
@@ -62,8 +84,9 @@ middleware, and the `--out` part of the build command.
 
 `contentSignal.aiTrain`, the follow-up to question 1: `"yes"`, `"no"` or
 `null` (say nothing, the default). Saying nothing states no preference either
-way; in practice crawlers treat that as allowed, so in files first training
-crawlers may read what the files offer, case studies and images included. Say
+way; in practice crawlers treat that as allowed, so in files first and files
+only, training crawlers may read what the files offer, case studies and images
+included. Say
 that plainly. Reluctant wording from the person ("I'd rather AI didn't…") means
 `"no"` (SKILL.md, Read how they put it). "No AI at all" always means no, and
 the follow-up isn't asked.
@@ -73,8 +96,8 @@ A "no" reaches the crawlers vendors document for training, in every mode:
 - The training crawlers in `AI_CRAWLERS` (`kind: "training"`: GPTBot,
   ClaudeBot, Google-Extended, Applebot-Extended, CCBot, meta-externalagent,
   MistralAI-Training…) get a group of their own with `Disallow: /`. Naming a
-  crawler overrides any shared token, so they can't sit in the files-first
-  group, which lets them read the files.
+  crawler overrides any shared token, so they can't sit in the group that
+  lets crawlers read the files.
 - The training names from the community list (§ The community list), in a
   `Disallow: /` group of their own.
 - `User-agent: __usage_ai-training` / `Disallow: /`: the shared training
@@ -101,10 +124,14 @@ They come from `readingStatement()` and `trainingStatement()` in `core.mjs`
 | | Statement |
 |---|---|
 | anything | Ana is happy for AI agents and tools to read the site's pages and these files. |
-| files-first | Ana asks that AI agents and tools read these files rather than the site's pages, and robots.txt says the same. The files hold the work shown on the pages. (+ "Writing and side projects are listed with a summary and a link." when the site has them) |
+| files-first | Ana asks that AI agents and tools start with these files, which hold the work shown on the pages. Agents a person sends and AI search tools are welcome on the pages too; other AI crawlers are asked to keep to these files, and robots.txt says the same. (With a training "no", the part about other crawlers is left out: the training sentence covers it.) |
+| files-only | Ana asks that AI agents and tools read these files rather than the site's pages, and robots.txt says the same. The files hold the work shown on the pages; links to the pages are there for people. |
 | no-ai | Ana asks that AI agents and tools not read, use or train on this site, and robots.txt says the same. For an agent that comes anyway, this file holds only who Ana is and how to get in touch. |
 | training no | Ana asks that this site not be used to train AI models (robots.txt says the same). |
 | training yes | Ana is happy for this site to be used to train AI models (robots.txt says the same). |
+
+In files first and files only, "Side projects and writing are listed with a
+summary and a link to the page." follows when the site has them.
 
 Where they go: `- Reading preference: …` and `- AI training: …` at the top of
 `llms.txt` and `llms-full.txt` (in "no-ai" only the first, which already says
@@ -143,14 +170,17 @@ robots.txt, and the vendor's page):
 
 ```
 # door-policy:robots (generated by door-policy/build.mjs; edit config.mjs, not these lines)
-# Ana asks that AI agents and tools read these files rather than the site's pages:
+# Ana asks that AI agents and tools start with these files:
 # https://example.com/llms.txt, https://example.com/llms-full.txt and https://example.com/profile.json
-# (shown to people at https://example.com/agents). Search engines may read every page the site's own rules allow.
+# (shown to people at https://example.com/agents).
+# Search engines, AI search tools and agents a person sends may read every
+# page the site's own rules allow; other AI crawlers are asked to keep to the
+# files.
 
-User-agent: ChatGPT-User
-User-agent: Claude-User
-User-agent: Perplexity-User
-…every user-fetch name…
+User-agent: GPTBot
+User-agent: ClaudeBot
+User-agent: Amazonbot
+…every training and mixed name…
 Allow: /llms.txt
 Allow: /llms-full.txt
 Allow: /profile.json
@@ -159,13 +189,9 @@ Allow: /agents
 Allow: /api/guestbook          (only while the guest book is open)
 Allow: /guestbook/             (only while the guest book is open)
 Allow: /work/ink-river/01.jpg$ (each image the files list, exactly)
-Allow: /$                      (the homepage: agents a person sent only)
+Allow: /robots.txt
 Disallow: /
 Content-Signal: search=yes, ai-input=yes
-
-User-agent: OAI-SearchBot
-…every search and training name…
-(the same, without Allow: /$)
 
 User-agent: *
 Allow: /
@@ -173,44 +199,59 @@ Content-Signal: search=yes, ai-input=yes
 # /door-policy:robots
 ```
 
+Agents a person sent (Claude-User, ChatGPT-User, Perplexity-User…) and AI
+search tools (OAI-SearchBot, Claude-SearchBot, PerplexityBot…) aren't named,
+so they read the site under `*`, with the person's own `*` lines.
+
+**Files only** names every AI crawler in the files group. Agents a person sent
+get a group of their own with one more line, `Allow: /$` (the homepage), and
+the comment says the files are asked for instead of the pages.
+
 With a training "no", the training crawlers get their own `Disallow: /` group,
 followed by the community list's training names and the `__usage_ai-training`
 group, and the Content Signals text sits at the top (§ The training choice).
 "Anything" has only the `*` group (plus the training groups if training is
 no); "no AI at all" gives every AI crawler and the whole community list
-`Disallow: /`.
+`Disallow: /`. Every `Disallow: /` group also says `Allow: /robots.txt`.
 
 The longest matching rule wins, so `Allow: /llms.txt` beats `Disallow: /`, and
-`Allow: /$` (2 characters) beats `Disallow: /` for the homepage alone. Images
-are named one by one, case and query string kept, never as a file type: a rule
-like `/*.jpg$` would also invite crawlers to the images of locked or NDA work
-that the site serves but the files leave out. The portrait counts as media.
+in files only `Allow: /$` (2 characters) beats `Disallow: /` for the homepage
+alone. Images are named one by one, case and query string kept, never as a
+file type: a rule like `/*.jpg$` would also invite crawlers to the images of
+locked or NDA work that the site serves but the files leave out. The portrait
+counts as media.
 
 **How it merges with the person's rules.** RFC 9309 combines groups that name
 the same crawler, so the person's own `User-agent: *` lines (`Disallow:
-/drafts/`) still apply to everyone who falls back to `*`. AI crawlers named in
-the block don't fall back, but in "files first" and "no AI" they're already
-kept off the pages. If the person's file already keeps a crawler out
-completely (`User-agent: GPTBot` / `Disallow: /`, or `/*`, or `/*$`, with at
-most the homepage allowed by `Allow: /$`), `--robots` warns, keeps that rule,
-and gives that crawler only the `Content-Signal` line in the block, so nothing
-loosens it. If it keeps every crawler out that way (`User-agent: *`), no AI
-crawler is given an Allow line, so that rule keeps covering them, stricter
-than any mode; the block still names crawlers in its `Disallow: /` groups (No
-AI, training, the community list), which can only keep them out more. To open
-up, their rule has to change first.
+/drafts/`) still apply to everyone who falls back to `*`: search engines, and
+in "anything" and files first, agents a person sent and AI search tools. AI
+crawlers the block names don't fall back, but they're already kept off the
+pages. A crawler the person's own groups name with rules of its own
+(`User-agent: PerplexityBot` / `Disallow: /lab/`) follows only those; the
+block gives it the `Content-Signal` line, and `verify.mjs` fails if those
+rules refuse a page the files link to. If the person's file already keeps a
+crawler out completely (`User-agent: GPTBot` / `Disallow: /`, or `/*`, or
+`/*$`, with at most the homepage allowed by `Allow: /$`), `--robots` warns,
+keeps that rule, and gives that crawler only `Allow: /robots.txt` and the
+`Content-Signal` line in the block, so nothing loosens it. If it keeps every
+crawler out that way (`User-agent: *`), no AI crawler is given an Allow line
+other than robots.txt, so that rule keeps covering them, stricter than any
+mode; the block still names crawlers in its `Disallow: /` groups (No AI,
+training, the community list), which can only keep them out more. To open up,
+their rule has to change first.
 
 The other way round: an `Allow` line of theirs for a crawler the block keeps
 out (`User-agent: GPTBot` / `Allow: /` with a training "no", or `Allow:
-/work/` in files first) wins, because the groups are combined and the longer
-or equal rule wins. The block can't override it, so `--robots` warns and names
-the line, and `verify.mjs` says the line is theirs rather than "rebuild". It
-has to change in their own rules. Ask before changing any of these (SKILL.md,
-Ask first).
+/work/` for a training crawler in files first) wins, because the groups are
+combined and the longer or equal rule wins. The block can't override it, so
+`--robots` warns and names the line, and `verify.mjs` says the line is theirs
+rather than "rebuild". It has to change in their own rules. Ask before
+changing any of these (SKILL.md, Ask first).
 
-Behind Cloudflare: for "files first" and "no AI", make sure Cloudflare's
-Markdown for Agents is off. It adds its own `Content-Signal` header that can
-contradict robots.txt, and in "no AI" it would hand out markdown of every page.
+Behind Cloudflare: for files first, files only and "no AI", make sure
+Cloudflare's Markdown for Agents is off. It adds its own `Content-Signal`
+header that can contradict robots.txt, and in "no AI" it would hand out
+markdown of every page.
 
 ## The community list
 
@@ -257,7 +298,7 @@ The IETF's `Content-Usage` line is left out while it's still a draft.
 
 ## Markdown on request
 
-In "anything" and "files first", the middleware (`door-policy/negotiate.mjs`,
+In every mode but "no AI", the middleware (`door-policy/negotiate.mjs`,
 mounted by `templates/vercel/middleware.js` and `templates/next/proxy.js` or
 `middleware.js`) answers a request for `/` with `llms.txt`, and a request for a
 case-study page (`paths.workPages`, default `paths.work`, e.g. `/work/lumen`)
@@ -306,15 +347,20 @@ Say it in plain words when you ask (question 1) and again at the hand-off:
 Then, by choice:
 
 - **Anything goes:** AI may read the pages and the files.
-- **Files first:** search engines still read every page. AI crawlers are asked
-  to read only the files and `/agents`; an agent a person sent may also open
-  the homepage, which points to the files. Google's and Bing's AI answers come
-  from their search crawlers, which still read every page: robots.txt can't
-  separate the two, and its general line says AI answers are welcome
-  (`ai-input=yes`). Whether and how AI tools cite those
-  files is up to them, so expect fewer citations of individual pages. Unless
-  you say no to training, AI training crawlers can read your case studies and
-  images.
+- **Files first:** AI tools are offered clean files made for them, first.
+  Search engines, AI search tools and agents a person sends (Claude, ChatGPT,
+  Perplexity…) can still open every page, so a link to any page works when
+  someone hands it to an AI. Crawlers that collect pages to train AI are asked
+  to read only the files. Unless you say no to training, they can read your
+  case studies and images there. Google's and Bing's AI answers come from
+  their search crawlers, which read every page in any case.
+- **Files only** (a stricter files first, for "not my pages"): every AI tool
+  is asked to read only the files; an agent a person sent may also open the
+  homepage, which points to them. The cost: given a link to any other page,
+  Claude and other tools that follow robots.txt tell the person your site is
+  blocked, and AI search tools show only the files. Google's and Bing's AI
+  answers still come from their search crawlers, which read every page:
+  robots.txt can't separate the two.
 - **No AI at all:** only a small `llms.txt` with who you are and how to reach
   you is published. The site drops out of AI search tools that follow
   robots.txt. Google's AI answers in search come from Googlebot, and Bing's
@@ -339,16 +385,27 @@ crawler, combined, else `*`; longest rule wins):
 - Every name the site gives a group sees one `Content-Signal` line matching
   `contentSignal`; a training "no" has the `__usage_ai-training` group and the
   Content Signals text.
-- Each AI crawler gets what the choice asks: "anything", `/` and `llms.txt`;
-  "files first", every file, `/agents`, every case study and every listed
-  image (query strings and uppercase included), but not a page or an image the
-  files don't list, and `/` only for agents a person sent; "no AI" and
-  training crawlers under a "no", nothing, the community list included.
-  A crawler kept out more than the choice asks passes with a note; only being
+- Each AI crawler gets what the choice asks: "anything", and in files first
+  agents a person sent and AI search tools, `/` and every file; in files first
+  the training and mixed crawlers, and in files only every AI crawler, every
+  file, `/agents`, every case study and every listed image (query strings and
+  uppercase included), but not a page or an image the files don't list, with
+  `/` for agents a person sent in files only; "no AI" and training crawlers
+  under a "no", nothing, the community list included. A crawler the site's
+  own rules keep out more than the choice asks passes with a note; only being
   less strict fails. Applebot and link previews stay welcome.
-- Files first with the guest book open: search and user-fetch agents may fetch
-  `/api/guestbook` and `/guestbook/<id>`. Closed: robots.txt never says
-  "guestbook".
+- Every crawler may read `/robots.txt` itself, in every choice.
+- **Every link in the agent files opens for the agents the choice welcomes.**
+  Each same-site link in `llms.txt`, `llms-full.txt`, `profile.json` and the
+  case studies is read against robots.txt, crawler by crawler: links to the
+  files, `/agents`, the images and the guest book for every AI crawler the
+  choice lets in; links to pages for the crawlers that may read pages. A
+  refusal names the crawler, the link and the file, and whether the site's
+  own rule or the block refuses it. This is the check that catches an agent a
+  person sent being told the site is blocked.
+- With the guest book open, in files first and files only: search and
+  user-fetch agents may fetch `/api/guestbook` and `/guestbook/<id>`. Closed:
+  robots.txt never says "guestbook".
 - The same statements in every published file and on `/agents`, the training
   sentence included; the `bingbot` and `tdm-reservation` tags and
   `/.well-known/tdmrep.json` for a training "no" (and none of them without
@@ -358,3 +415,18 @@ crawler, combined, else `*`; longest rule wins):
   where HTML comes first get the page; `Vary: Accept` and the `Link` header
   are there; a known agent asking for HTML gets HTML. In "no AI", markdown is
   never handed out.
+
+## What changed
+
+**December 2026: files first lets agents a person sent read the pages.**
+Before, files first asked every AI crawler, agents a person sent included,
+to read only the files (and the homepage). Since robots.txt can only refuse,
+an agent given a link to any other page told its person the site was blocked,
+and AI search tools lost the pages. Now agents a person sent and AI search
+tools read every page the site's own rules allow, and only training and
+mixed crawlers keep to the files. The old behaviour is `reading:
+"files-only"`, with its cost said up front. Every `Disallow: /` group now also
+allows `/robots.txt`. To update a site, copy the shared files again and
+rebuild (`references/frameworks.md` § Updating the skill's files); a site
+that chose files first gets the new rules on its next build, and one that
+wants the old ones sets `reading: "files-only"`.

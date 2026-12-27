@@ -27,7 +27,7 @@ const COLORS = {
   dark: { bg: "#0C0C0C", surface: "#131313", fg: "rgba(255,255,255,.9)", muted: "rgba(255,255,255,.65)", dim: "rgba(255,255,255,.4)", line: "rgba(255,255,255,.1)" },
   light: { bg: "#FFFFFF", surface: "#F6F6F6", fg: "rgba(0,0,0,.88)", muted: "rgba(0,0,0,.64)", dim: "rgba(0,0,0,.4)", line: "rgba(0,0,0,.1)" },
 };
-const READING = ["anything", "files-first", "no-ai"];
+const READING = ["anything", "files-first", "files-only", "no-ai"];
 const KEY = /^[a-z0-9][a-z0-9-]{0,19}$/; // what agents send for purpose/used
 const PATH = /^\/[a-z0-9/_-]*[a-z0-9_-]$/i;
 const LANG = /^[a-z]{2,3}(-[a-z0-9]{2,8})*$/i; // BCP 47-looking: "en", "es", "pt-BR"
@@ -52,7 +52,7 @@ export function withDefaults(c = {}) {
   for (const [k, v] of Object.entries(paths)) if (!PATH.test(v)) fail(`\`paths.${k}\` must look like "/agents" (got "${v}").`);
 
   const reading = c.reading ?? "files-first";
-  if (!READING.includes(reading)) fail(`\`reading\` must be "anything", "files-first" or "no-ai" (got "${c.reading}").`);
+  if (!READING.includes(reading)) fail(`\`reading\` must be "anything", "files-first", "files-only" or "no-ai" (got "${c.reading}").`);
 
   const gb = {
     name: "Guest book",
@@ -107,6 +107,10 @@ export function withDefaults(c = {}) {
       intro: [why, [wish, train].filter(Boolean).join(" "), "None of it is hidden. Below is exactly what an agent gets."],
     },
     "files-first": {
+      title: "This is the version of this site that AI agents read.",
+      intro: [why, [wish, "It's a stated wish, not a lock.", train].filter(Boolean).join(" "), "None of it is hidden. Below is exactly what an agent gets."],
+    },
+    "files-only": {
       title: "This is the version of this site that AI agents read.",
       intro: [why, [wish, "It's a stated wish, not a lock.", train].filter(Boolean).join(" "), "None of it is hidden. Below is exactly what an agent gets."],
     },
