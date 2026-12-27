@@ -32,10 +32,13 @@ content, so it stays up to date by itself.
 **You pick the door policy:**
 
 - **Anything goes:** AI may read your pages and the files.
-- **Files first** (the default): AI crawlers are asked to read clean files made for them instead
-  of your pages. An agent a person sent may also open your homepage, which points to the files.
-  Google's and Bing's AI answers come from their search crawlers, which still read every page:
-  robots.txt can't separate the two, and its general line says AI answers are welcome.
+- **Files first** (the default): AI tools are offered clean files made for them, first. Agents a
+  person sends (Claude, ChatGPT, Perplexity…) and AI search tools can still open every page, so a
+  link someone shares with an AI always works. Crawlers that collect pages to train AI are asked
+  to keep to the files.
+- **Files only:** a stricter files first, for "not my pages". Every AI tool is asked to read only
+  the files. The cost: given a link to one of your pages, Claude and other tools that follow
+  robots.txt tell people your site is blocked.
 - **No AI at all:** AI is asked to stay out, and only a small file with who you are and how to
   reach you is published.
 
@@ -66,7 +69,7 @@ The start of a sample site's `/llms.txt`:
 
 > Illustrator in Valencia. I draw maps, book covers and things for newspapers.
 
-- Reading preference: Lucía asks that AI agents and tools read these files rather than the site's pages, and robots.txt says the same. The files hold the work shown on the pages.
+- Reading preference: Lucía asks that AI agents and tools start with these files, which hold the work shown on the pages. Agents a person sends and AI search tools are welcome on the pages too; other AI crawlers are asked to keep to these files, and robots.txt says the same.
 - Availability: Booking illustration commissions for spring 2027.
 - Contact: lucia@luciaferrer.es
 
@@ -104,8 +107,9 @@ The start of a sample site's `/llms.txt`:
 2. Ask your agent: *"Set up a door policy for my site."* ("Add an agent view to my site" works
    too.)
 3. Your agent asks you five things at once, each with a sensible default:
-   - how AI should treat your site: anything goes, files first (the default), or no AI at all;
-     then, unless it's no AI, whether AI may train on your work (yes, no, or say nothing)
+   - how AI should treat your site: anything goes, files first (the default), files only, or no
+     AI at all; then, unless it's no AI, whether AI may train on your work (yes, no, or say
+     nothing)
    - your availability, in one line
    - how people should contact you, and whether to mention rates
    - anything to keep out (client work under NDA, drafts)
@@ -125,6 +129,9 @@ The start of a sample site's `/llms.txt`:
 - Public notes appear only after you approve them. Private notes only you see.
 - Everything visitors send is kept as plain text, with length and daily limits.
 - The guest book stays off, and isn't mentioned anywhere, until you connect its storage.
+- robots.txt can only say no; it can't send anyone to the files. So files first never turns away
+  an agent a person sent (beyond your own rules), and the skill's checks fail if any link in the
+  files would be refused to an agent your choice welcomes.
 - Your door policy is a preference: a stated wish, not a lock. Crawlers that collect pages for AI
   training and search say they follow robots.txt. Tools that open a page because a person asked
   (ChatGPT, Perplexity, Meta AI, Alexa, Google's agents) say robots.txt may not apply to them;
@@ -135,6 +142,16 @@ The start of a sample site's `/llms.txt`:
 
 Your copy runs on your own site, and the guest book's entries live in your own database. Nobody
 else runs a server for it or sees what agents write to you.
+
+## What's new
+
+**December 2026: files first no longer blocks the agents people send.** Before, files first asked
+every AI tool to read only the files and the homepage. robots.txt can only refuse, so when
+someone gave Claude a link to any other page, Claude said the site was blocked. Now agents a
+person sends and AI search tools can open every page, and only crawlers that train AI keep to
+the files. The old behaviour is still there, as files only. To update a site that already has
+it: install the skill again, then ask your agent to "update the door policy". It copies the new
+files, keeps your settings, rebuilds and runs the checks.
 
 ## License
 

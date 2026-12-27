@@ -2,7 +2,7 @@
 
 Contents: § Astro · § Next.js · § Plain HTML · § Other static generators ·
 § SPAs · § robots.txt · § The middleware · § vercel.json · § .gitignore ·
-§ Upgrading from agent-view
+§ Updating the skill's files · § Upgrading from agent-view
 
 Every route uses the same `door-policy/` folder. What changes is how the files
 are served, where the head tags go, and how the guest book's endpoints are
@@ -327,6 +327,22 @@ door-policy/.last-build.json
 Prefix the paths with the `--out` folder (`/public/llms.txt`…). If a file was
 already committed, remove it from the repo (`git rm --cached`): `build.mjs`
 won't replace a file it didn't write, so a stale copy can stop the build on the host.
+
+## Updating the skill's files
+
+`door-policy/` in the project is a copy. To take a newer version of the
+skill: copy `templates/door-policy/` over it again, keeping `config.mjs`,
+`content.mjs` and `.last-build.json`; copy the middleware again if the
+template's changed; rebuild (the build rewrites the robots.txt block); then
+run `scripts/selftest.mjs --project .` and `verify.mjs`. `verify.mjs` stops
+with a message when the copy is older than the checks.
+
+What changed, and what it means for a site that's already live:
+`references/reading.md` § What changed. In short, for December 2026: files
+first now lets agents a person sent and AI search tools read every page
+(before, they were refused every page but the homepage, and told their
+person the site was blocked). A site that wants the old behaviour sets
+`reading: "files-only"` before rebuilding.
 
 ## Upgrading from agent-view
 

@@ -15,7 +15,7 @@ the same content people see, so the two can never drift apart:
 
 | Piece | What it is |
 |---|---|
-| `robots.txt` | A generated block stating the reading and training choice to each AI crawler |
+| `robots.txt` | A generated block stating the reading and training choice to each AI crawler. It can only refuse, never redirect, so files first refuses no page to agents a person sent |
 | `/llms.txt` | The short version: who, what, the work, how to get in touch ([llmstxt.org](https://llmstxt.org)). In No AI, the only file: who, how to reach them, the wish |
 | `/llms-full.txt` | Everything in one file, every case study included (not in No AI) |
 | `/profile.json` | The same as structured data (not in No AI) |
@@ -31,6 +31,9 @@ else's server. Paths: `templates/`, `scripts/` and `references/` are in this
 skill's folder; `door-policy/` is in the person's project.
 
 **Read this file, then work.** Open a reference when the table at the end says to.
+Already set up on this site? To take a newer version of the skill, follow
+`references/frameworks.md` § Updating the skill's files, and tell the person
+what changed for their choice (`references/reading.md` § What changed).
 
 ## Ask first, all at once
 
@@ -42,13 +45,16 @@ and list them in the hand-off.
 
 1. **How should AI treat your site?** Anything goes / Files first (default) /
    No AI at all. Explain it with `references/reading.md` § What to tell the
-   person, in one line each, including: "With files first, AI crawlers are
-   asked to read the clean files, not your pages; an agent a person sent may
-   also open your homepage, which points to the files. Google's and Bing's AI
-   answers come from their search crawlers, which still read every page:
-   robots.txt can't separate the two." For people who want nothing at all
-   for AI, say there's also an option with no agent files: robots.txt alone
-   states the wish.
+   person, in one line each, including: "With files first, AI tools are
+   offered clean files made for them, first. Agents a person sends (Claude,
+   ChatGPT…) and AI search tools can still open any page, so a link you share
+   always works; crawlers that collect pages to train AI are asked to keep to
+   the files." Then say there's a stricter **files only** for people who'd
+   rather AI didn't open their pages at all, with its cost: "Claude and other
+   tools that follow robots.txt will then tell people your site is blocked
+   when they're given a link to any page but the homepage." For people who
+   want nothing at all for AI, say there's also an option with no agent
+   files: robots.txt alone states the wish.
    **Then one follow-up, skipped for No AI: training AI models on your work:
    yes, no, or say nothing (default).** Say what "say nothing" means: training
    crawlers may then read what the files offer, case studies and images
@@ -74,7 +80,8 @@ to `"no"` only if the person raises it.
 
 | They say | Choice |
 |---|---|
-| "I'd rather AI didn't read my pages", "not my pages", "just the clean version" | Files first, training **no** |
+| "Give AI the clean version", "just the clean version" | Files first |
+| "I'd rather AI didn't read my pages", "not my pages" | Files only, training **no**, with its cost said (Claude will tell people the site is blocked) |
 | "No AI", "keep AI away", "stop AI scraping", "don't use my work for AI" | No AI at all |
 | "Don't train on my work" (and nothing about reading) | Files first, training no |
 | "Make my site easy for ChatGPT", "I want AI to find me" | Anything goes or files first; ask which |
@@ -93,11 +100,15 @@ everything, and that line wins over the door policy. Remove it? (Default:
 remove.)" It's an edit outside the block, so in a non-interactive run leave it
 and flag it in the hand-off; the build warns about it either way. If it keeps
 every crawler out (`User-agent: *` / `Disallow: /`), add: "Your robots.txt
-keeps every crawler out. Files first would let AI crawlers, training crawlers
+keeps every crawler out. Files first would let agents a person sends and AI
+search tools read your pages, and other AI crawlers, training crawlers
 included, read the agent files. Keep everything closed? (Default: keep, which
 works like No AI for crawlers.)" The build keeps their rule either way and
 gives no AI crawler an Allow line over it; to open up, their own rule has to
-change first.
+change first. If their rules refuse a page the files will link to (`Disallow:
+/writing/`), say that agents a person sends will be told that page is blocked,
+and ask whether to change the rule or leave the link out. `verify.mjs` fails
+on it until one of them changes.
 
 ## Workflow
 
@@ -124,7 +135,7 @@ Progress:
    → `references/content.md`
 2. **Copy `templates/door-policy/` to `<project>/door-policy/`** and fill in two
    files. `config.mjs` takes the answers above (question 1 is `reading`:
-   `"anything"`, `"files-first"` or `"no-ai"`; its follow-up is
+   `"anything"`, `"files-first"`, `"files-only"` or `"no-ai"`; its follow-up is
    `contentSignal.aiTrain`), the site's address and language, and the page's
    colours and fonts taken from the site. `content.mjs` maps the site's
    content: an **adapter** that reads the site's own data at build time (so
@@ -230,8 +241,8 @@ Keep every one, in every framework, and change settings rather than code.
 | File | Read it |
 |---|---|
 | `references/content.md` | Steps 1–2: finding the content, the shape `content.mjs` returns, adapter or snapshot, what stays out, judgement calls |
-| `references/frameworks.md` | Steps 3–5: where each piece goes in Astro, Next.js, plain HTML, SPAs and other generators; head tags, middleware, vercel.json, .gitignore; upgrading from agent-view |
-| `references/reading.md` | Question 1 and step 4: the reading and training choices, the statements, the robots.txt block, the community list, the reservations, markdown on request, what to tell the person |
+| `references/frameworks.md` | Steps 3–5: where each piece goes in Astro, Next.js, plain HTML, SPAs and other generators; head tags, middleware, vercel.json, .gitignore; updating the skill's files; upgrading from agent-view |
+| `references/reading.md` | Question 1 and step 4: the reading and training choices, the statements, the robots.txt block, the community list, the reservations, markdown on request, what to tell the person, what changed |
 | `references/agents-page.md` | Step 4: the page's anatomy, taking colours, fonts and the theme switch from the site, standalone or inside the layout |
 | `references/guestbook.md` | Step 5: how it works, fields, endpoints, storage, settings, what each safety rule protects |
 | `references/verify.md` | Step 6: the commands, what each check covers, what to look at by eye |

@@ -59,8 +59,13 @@ export default {
   // shown in every agent file, on the visible page and in robots.txt (the
   // skill's references/reading.md). Nothing can enforce it.
   //   "anything"     AI may read the pages and the files, whichever it likes
-  //   "files-first"  AI reads the clean files instead of the pages (default).
-  //                  Agents a person sent may also open the homepage.
+  //   "files-first"  the clean files are offered to AI first (default).
+  //                  Agents a person sends and AI search tools may read every
+  //                  page too; AI training crawlers keep to the files.
+  //   "files-only"   AI reads the clean files instead of the pages. Agents a
+  //                  person sends may open the homepage, but no other page:
+  //                  given a link to one, Claude and other tools that follow
+  //                  robots.txt tell their person the site is blocked.
   //   "no-ai"        please don't read, use or train on the site. Only
   //                  /llms.txt is published, with who you are and how to
   //                  reach you, and training is "no" whatever it says below.

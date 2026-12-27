@@ -35,6 +35,8 @@ const SLUG = /^[a-z0-9][a-z0-9_-]*$/i;
                     search      builds an index for an AI search or answer tool
                     user-fetch  opens a page because a person asked it to
                     mixed       more than one of these
+                    In files first, user-fetch and search read every page the
+                    site's own rules allow; training and mixed keep to the files.
      followsRobots  yes         the vendor says it follows robots.txt
                     may-not     the vendor says robots.txt may not apply
                     unverified  no vendor statement found
@@ -135,11 +137,14 @@ export const CONTENT_SIGNALS_POLICY = `# As a condition of accessing this websit
 export function readingStatement(S, { projects = 0, writing = 0 } = {}) {
   const s = S.owner.short;
   const listed = [projects && "side projects", writing && "writing"].filter(Boolean).join(" and ");
+  const listedLine = listed ? ` ${listed[0].toUpperCase()}${listed.slice(1)} ${projects ? "are" : "is"} listed with a summary and a link to the page.` : "";
+  // files first: with a "no" to training, training crawlers are asked to stay
+  // out entirely (the training statement says so), so only the rest is here
+  const others = S.contentSignal?.aiTrain === "no" ? "" : "; other AI crawlers are asked to keep to these files";
   return {
     anything: `${s} is happy for AI agents and tools to read the site's pages and these files.`,
-    "files-first": `${s} asks that AI agents and tools read these files rather than the site's pages, and robots.txt says the same. The files hold the work shown on the pages.${
-      listed ? ` ${listed[0].toUpperCase()}${listed.slice(1)} ${projects && writing ? "are" : projects ? "are" : "is"} listed with a summary and a link.` : ""
-    }`,
+    "files-first": `${s} asks that AI agents and tools start with these files, which hold the work shown on the pages. Agents a person sends and AI search tools are welcome on the pages too${others}, and robots.txt says the same.${listedLine}`,
+    "files-only": `${s} asks that AI agents and tools read these files rather than the site's pages, and robots.txt says the same. The files hold the work shown on the pages; links to the pages are there for people.${listedLine}`,
     "no-ai": `${s} asks that AI agents and tools not read, use or train on this site, and robots.txt says the same. For an agent that comes anyway, this file holds only who ${s} is and how to get in touch.`,
   }[S.reading || "files-first"];
 }
@@ -414,7 +419,7 @@ export function createAgentView(settings, content = {}, { guestbookOpen = false,
       w.disciplines.length && `- Disciplines: ${w.disciplines.join(", ")}`,
       ...w.roles.map((r) => `- Role: ${r}`),
       ...w.credits.map((cr) => `- ${cr}`),
-      w.url && `- ${reading === "files-first" ? "Page (for people)" : "Page"}: ${w.url}`,
+      w.url && `- ${reading === "files-only" ? "Page (for people)" : "Page"}: ${w.url}`,
       `- By: ${person.name} (${SITE})`,
     ].filter(Boolean);
     return (
@@ -623,24 +628,37 @@ export function createAgentView(settings, content = {}, { guestbookOpen = false,
 
   /** The robots.txt lines for the reading choice. Every group carries the
    *  same Content-Signal line, because a crawler obeys only the groups that
-   *  name it (references/reading.md).
+   *  name it (references/reading.md). robots.txt can only refuse: it can't
+   *  send anyone to the files, so an agent it refuses tells its person the
+   *  site is blocked.
    *    anything     everyone may read everything
-   *    files-first  AI crawlers: the agent files, /agents and the exact images
-   *                 and video the files list; not the pages. Agents a person
-   *                 sent (kind "user-fetch") may also open the homepage, which
+   *    files-first  agents a person sent (kind "user-fetch") and AI search
+   *                 ("search") aren't named: like search engines, they read
+   *                 every page the site's own rules allow, and the files are
+   *                 offered to them first (head links, markdown on request).
+   *                 Training and mixed crawlers: the agent files, /agents and
+   *                 the exact images and video the files list; not the pages.
+   *    files-only   every AI crawler: the files, as above; not the pages.
+   *                 Agents a person sent may also open the homepage, which
    *                 points to the files. Everyone else: everything.
    *    no-ai        AI crawlers: nothing, the community list included.
    *                 Everyone else (search): everything.
    *  A "no" to training puts the training crawlers in a group of their own,
    *  kept out of everything, in every mode, with the community list's
    *  training names, the shared opt-out token and Cloudflare's policy text.
+   *  Every group that says "Disallow: /" still allows /robots.txt, so the
+   *  wish itself stays readable (RFC 9309 allows it anyway; not every
+   *  fetcher knows that).
    *  `skip`: tokens the person's own robots.txt already keeps out completely
    *  (robotsFile() finds them), left out so nothing here loosens that. "*"
    *  in `skip` means their file keeps everyone out: then no AI crawler is
    *  named in a group with Allow lines, so those stay under that rule. Groups
    *  that only say "Disallow: /" (No AI, training, the community list) are
-   *  still written: naming a crawler there can only keep it out more. */
-  function robots({ skip = [], alone = false } = {}) {
+   *  still written: naming a crawler there can only keep it out more.
+   *  `named`: tokens the person's own groups name. A crawler obeys only the
+   *  groups that name it, so any the block doesn't name gets a group with
+   *  the Content-Signal line alone (combined with theirs). */
+  function robots({ skip = [], named = [], alone = false } = {}) {
     const cs = S.contentSignal;
     const pairs = [
       ["search", cs.search],
@@ -665,10 +683,12 @@ export function createAgentView(settings, content = {}, { guestbookOpen = false,
       .map((n) => n.token)
       .filter((t) => !skipped.has(lower(t)) && !seen.has(lower(t)) && seen.add(lower(t)));
 
+    const fileList = `# ${SITE}/llms.txt, ${SITE}/llms-full.txt and ${SITE}/profile.json\n# (shown to people at ${pageUrl}).`;
     const pointer = [
       {
-        anything: `# ${s} is happy for AI agents and tools to read the site's pages and these files:\n# ${SITE}/llms.txt, ${SITE}/llms-full.txt and ${SITE}/profile.json\n# (shown to people at ${pageUrl}).`,
-        "files-first": `# ${s} asks that AI agents and tools read these files rather than the site's pages:\n# ${SITE}/llms.txt, ${SITE}/llms-full.txt and ${SITE}/profile.json\n# (shown to people at ${pageUrl}). Search engines may read every page the site's own rules allow.`,
+        anything: `# ${s} is happy for AI agents and tools to read the site's pages and these files:\n${fileList}`,
+        "files-first": `# ${s} asks that AI agents and tools start with these files:\n${fileList}\n# Search engines, AI search tools and agents a person sends may read every\n# page the site's own rules allow${trainNo ? "." : "; other AI crawlers are asked to keep to the\n# files."}`,
+        "files-only": `# ${s} asks that AI agents and tools read these files rather than the site's pages:\n${fileList}\n# Agents a person sends may also open the homepage, which points to them.\n# Search engines may read every page the site's own rules allow.`,
         "no-ai": `# ${s} asks that AI agents and tools not read, use or train on this site.${alone ? "" : `\n# What an agent would find here is shown to people at ${pageUrl}`}`,
       }[reading],
       trainNo && !noAi && `# ${s} asks that this site not be used to train AI models.`,
@@ -691,45 +711,54 @@ export function createAgentView(settings, content = {}, { guestbookOpen = false,
           }),
       ),
     ].sort();
-    const ai = {
-      anything: null,
-      "files-first": [
-        "Allow: /llms.txt",
-        "Allow: /llms-full.txt",
-        "Allow: /profile.json",
-        work.length && `Allow: ${S.paths.work}/*.md$`,
-        `Allow: ${S.paths.page}`,
-        // the guest book the files describe, so agents that follow
-        // robots.txt can sign it and open their receipt
-        guestbookOpen && "Allow: /api/guestbook",
-        guestbookOpen && "Allow: /guestbook/",
-        ...media.map((m) => `Allow: ${m}$`),
-        "Disallow: /",
-      ].filter(Boolean),
-      "no-ai": ["Disallow: /"],
-    }[reading];
-    // files first: an agent a person sent may also land on the homepage,
+    // "Disallow: /" with robots.txt itself still readable, and any other
+    // Allow lines before it
+    const out = (...allow) => [...allow.filter(Boolean), "Allow: /robots.txt", "Disallow: /"];
+    const files = [
+      "Allow: /llms.txt",
+      "Allow: /llms-full.txt",
+      "Allow: /profile.json",
+      work.length && `Allow: ${S.paths.work}/*.md$`,
+      `Allow: ${S.paths.page}`,
+      // the guest book the files describe, so agents that follow
+      // robots.txt can sign it and open their receipt
+      guestbookOpen && "Allow: /api/guestbook",
+      guestbookOpen && "Allow: /guestbook/",
+      ...media.map((m) => `Allow: ${m}$`),
+    ];
+    const ai = { anything: null, "files-first": out(...files), "files-only": out(...files), "no-ai": out() }[reading];
+    // files first: agents a person sent and AI search tools aren't named, so
+    // like search engines they read every page the site's own rules allow
+    // (the "*" group, with the person's own lines)
+    const open = reading === "files-first" ? readers.filter((x) => x.kind === "user-fetch" || x.kind === "search") : [];
+    // files only: an agent a person sent may also land on the homepage,
     // which points to the files ("/$" is the homepage only)
-    const sent = reading === "files-first" ? readers.filter((x) => x.kind === "user-fetch") : [];
-    const crawlers = readers.filter((x) => !sent.includes(x));
+    const sent = reading === "files-only" ? readers.filter((x) => x.kind === "user-fetch") : [];
+    const crawlers = readers.filter((x) => !sent.includes(x) && !open.includes(x));
 
-    // crawlers the person already keeps out by name get the signal alone:
-    // groups that name the same crawler are combined, so their own rule
-    // still applies
-    const keptAi = AI_CRAWLERS.filter((x) => skipped.has(lower(x.token))).map((x) => x.token);
     const groups = [
-      signal && keptAi.length && { agents: keptAi, rules: [signal] },
-      trainers.length && { agents: trainers.map((x) => x.token), rules: ["Disallow: /", signal].filter(Boolean) },
-      ai && sent.length && { agents: sent.map((x) => x.token), rules: [...ai.slice(0, -1), "Allow: /$", ...ai.slice(-1), signal].filter(Boolean) },
+      trainers.length && { agents: trainers.map((x) => x.token), rules: [...out(), signal].filter(Boolean) },
+      ai && sent.length && { agents: sent.map((x) => x.token), rules: [...out(...files, "Allow: /$"), signal].filter(Boolean) },
       ai && crawlers.length && { agents: crawlers.map((x) => x.token), rules: [...ai, signal].filter(Boolean) },
       community.length && {
         comment: `# More AI crawlers, from the community list ai.robots.txt\n# (${AI_ROBOTS_TXT.source}, MIT licence), taken ${AI_ROBOTS_TXT.taken}`,
         agents: community,
-        rules: ["Disallow: /", signal].filter(Boolean),
+        rules: [...out(), signal].filter(Boolean),
       },
       trainNo && { agents: [TRAINING_TOKEN], rules: ["Disallow: /"] },
-      { agents: ["*"], rules: [starKept ? null : "Allow: /", signal].filter(Boolean) },
+      // with the person's own rule keeping everyone out, only the wish itself
+      { agents: ["*"], rules: [starKept ? "Allow: /robots.txt" : "Allow: /", signal].filter(Boolean) },
     ].filter((x) => x && x.rules.length);
+    // Crawlers the person's own groups name that the block doesn't: they obey
+    // only the groups that name them, combined. Those their rules keep out
+    // completely get the wish itself (robots.txt) and the signal; the rest,
+    // the signal alone.
+    const inBlock = new Set(groups.flatMap((grp) => grp.agents.map(lower)));
+    const kept = AI_CRAWLERS.filter((x) => skipped.has(lower(x.token)) && !inBlock.has(lower(x.token))).map((x) => x.token);
+    const seenNamed = new Set([...inBlock, ...kept.map(lower)]);
+    const others = named.filter((t) => t !== "*" && !lower(t).startsWith("__usage_") && !seenNamed.has(lower(t)) && seenNamed.add(lower(t)));
+    if (signal && others.length) groups.unshift({ agents: others, rules: [signal] });
+    if (kept.length) groups.unshift({ agents: kept, rules: ["Allow: /robots.txt", signal].filter(Boolean) });
     const text = [pointer, ...groups.map((grp) => [grp.comment, ...grp.agents.map((a) => `User-agent: ${a}`), ...grp.rules].filter(Boolean).join("\n"))].join("\n\n");
     return { signal, pointer, groups, text };
   }
@@ -754,14 +783,15 @@ export function createAgentView(settings, content = {}, { guestbookOpen = false,
     for (const grp of parseRobots(outside)) for (const a of grp.agents) byAgent.set(a.toLowerCase(), [...(byAgent.get(a.toLowerCase()) || []), ...grp.rules]);
     // "/", "/*" and "/*$" all match every path; "/$" is the homepage alone
     const everything = (v) => /^\/(\*\$?)?$/.test(v);
-    const fullyBlocked = (rules) => rules.some((r) => r.key === "disallow" && everything(r.value)) && !rules.some((r) => r.key === "allow" && r.value && r.value !== "/$");
+    // (an Allow for /robots.txt itself, or for the homepage alone, still counts)
+    const fullyBlocked = (rules) => rules.some((r) => r.key === "disallow" && everything(r.value)) && !rules.some((r) => r.key === "allow" && r.value && r.value !== "/$" && r.value !== "/robots.txt");
     const homeAllowed = (rules) => rules.some((r) => r.key === "allow" && r.value === "/$");
     const kept = [...AI_CRAWLERS.map((x) => x.token), "*"].filter((t) => byAgent.has(t.toLowerCase()) && fullyBlocked(byAgent.get(t.toLowerCase())));
     const warnings = kept.map((t) => {
       const home = homeAllowed(byAgent.get(t.toLowerCase())) ? " except the homepage" : "";
       return t === "*"
-        ? `robots.txt already keeps every crawler out${home}. That rule is kept: no AI crawler is given an Allow line in the block, so nothing there loosens it${reading === "no-ai" ? "." : `. It's stricter than "${reading}". To let AI crawlers read ${reading === "anything" ? "the site" : "the files"}, change that rule first.`}`
-        : `robots.txt already blocks ${t}${home ? `${home}` : " completely"}. That rule is kept; ${t} gets only the Content-Signal line in the block.`;
+        ? `robots.txt already keeps every crawler out${home}. That rule is kept: no AI crawler is given an Allow line in the block beyond robots.txt itself, so nothing there loosens it${reading === "no-ai" ? "." : `. It's stricter than "${reading}". To let AI crawlers read ${reading === "files-only" ? "the files" : "the site"}, change that rule first.`}`
+        : `robots.txt already blocks ${t}${home ? `${home}` : " completely"}. That rule is kept; ${t} gets only robots.txt itself and the Content-Signal line in the block.`;
     });
     // their Allow lines for a crawler the block keeps out of that path: the
     // groups are combined and the longer (or equal) Allow wins, so the block
@@ -776,7 +806,8 @@ export function createAgentView(settings, content = {}, { guestbookOpen = false,
         if (theirs.length) warnings.push(`robots.txt already lets ${t} read ${theirs.join(", ")} (${theirs.map((v) => `"Allow: ${v}"`).join(", ")}, outside the block). Groups for the same crawler are combined, so ${why(t)} can't override ${theirs.length > 1 ? "those lines" : "that line"}: remove ${theirs.length > 1 ? "them" : "it"} if ${t} should stay out.`);
       }
     }
-    const block = `# door-policy:robots (generated by door-policy/build.mjs; edit config.mjs, not these lines)\n${robots({ skip: kept, alone: alone && noAi }).text}\n# /door-policy:robots\n`;
+    const named = [...new Set(parseRobots(outside).flatMap((grp) => grp.agents))];
+    const block = `# door-policy:robots (generated by door-policy/build.mjs; edit config.mjs, not these lines)\n${robots({ skip: kept, named, alone: alone && noAi }).text}\n# /door-policy:robots\n`;
     const text = re.test(src) ? src.replace(re, () => block) : src.trim() ? `${src.replace(/\n*$/, "")}\n\n${block}` : block;
     return { text, kept: kept.filter((t) => t !== "*"), warnings };
   }

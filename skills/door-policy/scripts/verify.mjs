@@ -379,34 +379,58 @@ const mediaPaths = mediaUrls.map(localPath);
 const workPage = (profile.work || []).map((w) => w.url).find((u) => u && sameSite(u));
 const pagePath = workPage ? localPath(workPage) : "/about";
 const unlistedImage = `/img/never-listed-${MARK}.jpg`;
+// What the choice asks of each AI crawler: "none" (stay out), "files" (the
+// agent files, /agents and the listed images, not the pages) or "all" (every
+// page the site's own rules allow). In files first, agents a person sends and
+// AI search tools read the pages too: robots.txt can't send them to the
+// files, it can only refuse them, and a refused agent tells its person the
+// site is blocked.
+const FILES_MODE = READING === "files-first" || READING === "files-only";
+const expectFor = (c) =>
+  NO_AI || (TRAIN_NO && c.kind === "training")
+    ? "none"
+    : READING === "anything" || (READING === "files-first" && (c.kind === "user-fetch" || c.kind === "search"))
+      ? "all"
+      : "files";
+const KIND = { "user-fetch": "sent by a person", search: "AI search", training: "AI training", mixed: "AI crawler" };
+const offered = ["/llms.txt", "/llms-full.txt", "/profile.json", S.paths.page, ...mdPaths, ...mediaPaths];
+const isOffered = (p) => offered.includes(p) || p === "/robots.txt" || p === "/api/guestbook" || p.startsWith("/guestbook/") || p.startsWith(`${S.paths.page}#`);
+// what to do when a crawler can't read a path the choice lets it read
+const unblock = (token, p) => {
+  const best = ruleFor(token, p);
+  return best?.outside && best.key === "disallow"
+    ? `the site's own "Disallow: ${best.value}" for ${robotsGroups.some((x) => x.agents.some((a) => a.toLowerCase() === token.toLowerCase())) ? token : "every crawler"}, outside the door-policy block, refuses it: change that line, or leave the link out of content.mjs`
+    : "rebuild robots.txt (build.mjs --robots)";
+};
+const keptOut = (bot) => !mayRead(bot, "/llms.txt");
 await check(`robots.txt asks every AI crawler for "${READING}"${TRAIN_NO ? " and asks training crawlers to stay out" : ""}`, () => {
   ok(robotsGroups.length, "no robots.txt groups to check");
-  const offered = ["/llms.txt", "/llms-full.txt", "/profile.json", S.paths.page, ...mdPaths, ...mediaPaths];
   const notes = [];
   for (const c of AI_CRAWLERS) {
     const bot = c.token;
-    const expect = NO_AI || (TRAIN_NO && c.kind === "training") ? "none" : READING === "files-first" ? "files" : "all";
+    // the wish itself stays readable, whatever the choice
+    ok(mayRead(bot, "/robots.txt"), `${bot} can't read /robots.txt itself, so it can't read the wish: ${unblock(bot, "/robots.txt")}`);
+    const expect = expectFor(c);
     if (expect === "none") {
       for (const p of ["/", "/llms.txt", S.paths.page, ...mdPaths.slice(0, 1)]) ok(!mayRead(bot, p), `${bot} may still read ${p}: ${fix(bot, p)}`);
-    } else if (expect === "files") {
-      if (!mayRead(bot, "/llms.txt")) {
-        // the site's own rule may still let it open the homepage alone
-        ok(!mayRead(bot, pagePath), `${bot} may read the pages but not the files`);
-        notes.push(`${bot} is kept out${mayRead(bot, "/") ? " (the homepage aside)" : " completely"}, stricter than files first`);
-        continue;
-      }
-      // agents a person sent may land on the homepage, which points to the files
-      if (c.kind === "user-fetch") ok(mayRead(bot, "/"), `${bot} (sent by a person) can't open the homepage, which files first allows`);
+      continue;
+    }
+    if (keptOut(bot)) {
+      // the site's own rule keeps it out (it may still open the homepage alone)
+      ok(!mayRead(bot, pagePath), `${bot} may read the pages but not the files`);
+      notes.push(`${bot} is kept out${mayRead(bot, "/") ? " (the homepage aside)" : " completely"} by the site's own rules, stricter than ${READING}`);
+      continue;
+    }
+    for (const p of offered) ok(mayRead(bot, p), `${bot} is asked not to read ${p}, which ${READING} offers: ${unblock(bot, p)}`);
+    if (expect === "all") {
+      ok(mayRead(bot, "/"), `${bot} (${KIND[c.kind]}) can't open the homepage, which ${READING} lets it read: ${unblock(bot, "/")}`);
+    } else {
+      // files only: an agent a person sends may still land on the homepage
+      const home = READING === "files-only" && c.kind === "user-fetch";
+      if (home) ok(mayRead(bot, "/"), `${bot} (sent by a person) can't open the homepage, which files only allows: ${unblock(bot, "/")}`);
       else ok(!mayRead(bot, "/"), `${bot} may still read the pages (/): ${fix(bot, "/")}`);
       ok(!mayRead(bot, pagePath), `${bot} may still read ${pagePath}, a page: ${fix(bot, pagePath)}`);
       ok(!mayRead(bot, unlistedImage), `${bot} may read images the files don't list (${unlistedImage}): the Allow lines must name each image, not a file type`);
-      for (const p of offered) ok(mayRead(bot, p), `${bot} is asked not to read ${p}, which files first offers`);
-    } else {
-      if (!mayRead(bot, "/llms.txt")) {
-        notes.push(`${bot} is kept out${mayRead(bot, "/") ? " (the homepage aside)" : " completely"}, stricter than anything goes`);
-        continue;
-      }
-      for (const p of ["/", "/llms.txt"]) ok(mayRead(bot, p), `${bot} is asked not to read ${p}`);
     }
   }
   if (READING !== "anything") ok(mayRead("Googlebot", "/") || S.contentSignal.search === "no", "search engines are asked not to read the pages, which this choice doesn't mean to do");
@@ -416,8 +440,41 @@ await check(`robots.txt asks every AI crawler for "${READING}"${TRAIN_NO ? " and
   const community = AI_ROBOTS_TXT.names.filter((n) => !curated.has(n.token.toLowerCase()) && (NO_AI || (TRAIN_NO && n.kind === "training")));
   for (const n of community) if (mayRead(n.token, "/llms.txt") || mayRead(n.token, "/")) ok(false, `${n.token} (from ai.robots.txt) may still read the site: ${fix(n.token, mayRead(n.token, "/") ? "/" : "/llms.txt")}`);
   for (const t of ["Applebot", "facebookexternalhit"]) ok(mayRead(t, "/") || S.contentSignal.search === "no" || !mayRead("*", "/"), `${t} is kept out, but search and link previews stay welcome`);
-  const counts = `${AI_CRAWLERS.length} AI crawlers${community.length ? ` and ${community.length} from ai.robots.txt (taken ${AI_ROBOTS_TXT.taken})` : ""}${READING === "files-first" ? `, ${offered.length} paths offered` : ""}`;
+  const counts = `${AI_CRAWLERS.length} AI crawlers${community.length ? ` and ${community.length} from ai.robots.txt (taken ${AI_ROBOTS_TXT.taken})` : ""}${FILES_MODE ? `, ${offered.length} paths offered` : ""}`;
   return notes.length ? `${counts}; note: ${notes.join("; ")}` : counts;
+});
+// The check that matters most to the person: an agent the choice welcomes,
+// following a link the files give it, must not be refused. Pages count for
+// the agents that may read pages; the files, /agents, the listed images and
+// the guest book count for every agent the choice welcomes.
+await check("Every link in the agent files opens for the agents the choice welcomes", async () => {
+  if (NO_AI) skip("no AI: agents are asked not to come, so no link is offered to them");
+  const bodies = [["llms.txt", llms.body], ["llms-full.txt", full.body], ["profile.json", prof.body]];
+  for (const p of mdPaths) bodies.push([p.slice(1), (await text(p)).body]);
+  const links = new Map(); // path → the first file that links it
+  for (const [file, body] of bodies)
+    for (const m of body.matchAll(/https?:\/\/[^\s)<>"'\]`]+/g)) {
+      const u = m[0].replace(/[.,;:]+$/, "");
+      if (!sameSite(u)) continue;
+      const p = localPath(u.replace(/#.*$/, "")) || "/";
+      if (!links.has(p)) links.set(p, file);
+    }
+  const problems = [];
+  let agents = 0;
+  // agents a person sent first: a refusal there is what the person sees
+  const order = { "user-fetch": 0, search: 1, mixed: 2, training: 3 };
+  for (const c of [...AI_CRAWLERS].sort((x, y) => order[x.kind] - order[y.kind])) {
+    const expect = expectFor(c);
+    if (expect === "none" || keptOut(c.token)) continue;
+    agents++;
+    for (const [p, file] of links) {
+      if (expect === "files" && !isOffered(p)) continue; // a page, for people, in this choice
+      if (!mayRead(c.token, p)) problems.push(`${c.token} (${KIND[c.kind]}) can't open ${p}, which ${file} links to: ${unblock(c.token, p)}`);
+    }
+  }
+  ok(!problems.length, `${problems.length} refused: ${problems.slice(0, 4).join(" | ")}${problems.length > 4 ? " | …" : ""}`);
+  const pages = [...links.keys()].filter((p) => !isOffered(p)).length;
+  return `${links.size} links (${pages} to pages), for ${agents} agents`;
 });
 await check("The agent files and the page state the same preference", () => {
   const statement = NO_AI ? (llms.body.match(/^- Reading preference: (.*)$/m) || [])[1] || "" : profile.readingPreference?.statement || "";
@@ -591,7 +648,7 @@ if (expect === "closed") {
     ok(/action=["']\/api\/guestbook["']/.test(pageRes.body), "no form posting to /api/guestbook");
     ok(/id=["']guestbook["']/.test(pageRes.body), 'no id="guestbook" section');
   });
-  if (READING === "files-first") {
+  if (FILES_MODE) {
     await check("robots.txt lets the agents it asks to use the files reach the guest book", () => {
       const reach = AI_CRAWLERS.filter((c) => c.kind === "search" || c.kind === "user-fetch");
       for (const c of reach) {

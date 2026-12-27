@@ -23,8 +23,8 @@ voluntary record.
    and give the endpoint. An agent can POST an entry, or a person can use the
    form on `/agents`. The files say an entry speaks for the person an agent
    works for; careful agents ask their person first, and that moment is when
-   the person sees it happen. In "files first", robots.txt allows the guest
-   book's paths, so agents that follow it can sign.
+   the person sees it happen. In files first and files only, robots.txt
+   allows the guest book's paths, so agents that follow it can sign.
 3. **A receipt.** Each entry gets an unguessable link, `/guestbook/<id>`, that
    the agent can hand back: "I signed Ana's guest book: example.com/guestbook/…".
 4. **Review.** Public entries wait at `/guestbook/admin` until the owner

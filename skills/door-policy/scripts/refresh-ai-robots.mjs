@@ -60,8 +60,8 @@ const body = `// ─────────────────────
 //   node <skill>/scripts/refresh-ai-robots.mjs --project .
 //
 // robots.txt names these only for "No AI at all" (every name) and for a "no"
-// to training ("training" names). Files first and "anything" use the curated
-// AI_CRAWLERS list in core.mjs. Left out: search engines and link previews
+// to training ("training" names). "Anything", files first and files only use
+// the curated AI_CRAWLERS list in core.mjs. Left out: search engines and link previews
 // (${KEEP_WELCOME.join(", ")}), which every mode keeps welcome.
 //   kind  training   collects or sells data, or its purpose is unclear
 //         reader     fetches for a person, searches, or codes

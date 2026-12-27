@@ -37,7 +37,9 @@ Say it in plain words when you hand off, whatever they chose:
 
 Then the line for their choice, and that a change can take a day or more to
 reach crawlers and doesn't undo anything already collected:
-`references/reading.md` § What to tell the person.
+`references/reading.md` § What to tell the person. With files only, say its
+cost again in their words: "When someone gives Claude a link to one of your
+pages (other than the homepage), Claude will say your site is blocked."
 
 ## The two Vercel steps (give these to the person)
 
@@ -101,8 +103,8 @@ functions, so porting means writing the small mounting files:
 - **Cloudflare Pages:** `functions/api/guestbook.js` exporting
   `onRequest({ request })`, and `_middleware.js` for check-ins; environment
   variables come in through `context.env`, so `store.mjs`'s `env()` needs
-  adapting. Keep Markdown for Agents off in "files first" and "no AI"
-  (`references/reading.md`).
+  adapting. Keep Markdown for Agents off in files first, files only and "no
+  AI" (`references/reading.md`).
 - **GitHub Pages and other static-only hosts:** the door policy and the files
   yes; markdown on request and the guest book no. Leave `enabled: false` and
   skip the endpoints.
